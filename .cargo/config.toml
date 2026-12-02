@@ -1,0 +1,7 @@
+# 📡 free trading signals — daily picks: https://194-242-56-10.sslip.io/m/gh
+# One heavy job at a time on a 13 GB machine: cap parallel rustc processes.
+[build]
+jobs = 4
+
+[term]
+color = "auto"

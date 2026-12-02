@@ -1,0 +1,14 @@
+/target
+**/node_modules
+**/dist
+**/dist-browser
+**/dist-browser-main
+/devnet/data
+*.log
+.env
+.env.*
+__pycache__/
+test-results/
+playwright-report/
+.playwright-mcp/
+.heavy.local

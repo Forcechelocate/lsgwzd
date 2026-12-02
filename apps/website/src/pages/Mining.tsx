@@ -1,0 +1,144 @@
+import { type Column, Table } from "@ltr/ui-kit";
+import { cloneElement, isValidElement, type ReactElement, type ReactNode } from "react";
+import { Block, More, Page, Section } from "../components";
+import { RatesDrawing } from "../drawings";
+import { HASH_RATES, type HashRate, MINING_MACHINE } from "../facts";
+import { type I18n, useI18n } from "../i18n/use";
+import { TESTNET_SERVICES } from "../links";
+import { daysFor, hoursFor, MAIN, subsidy } from "../monetary";
+import { net } from "../networks";
+import { ANDROID_RELEASED, downloadUrl, file } from "../release";
+
+function rateColumns(x: I18n): Column<HashRate>[] {
+  return [
+    { header: x.t("mining.rates.col.mode"), cell: (r) => r.device, rowHeader: true },
+    { header: x.t("mining.rates.col.memory"), cell: (r) => r.driver },
+    { header: x.t("mining.rates.col.rate"), cell: (r) => r.rate, align: "end" },
+    { header: x.t("mining.rates.col.command"), cell: (r) => <code>ltr-miner {r.command}</code> },
+  ];
+}
+
+/** A rich text with the inline codes named in `codes` kept on one line (`class="nowrap"`). */
+function nowrap(nodes: ReactNode, ...codes: string[]): ReactNode {
+  if (!Array.isArray(nodes)) return nodes;
+  return nodes.map((n: ReactNode) => {
+    if (!isValidElement(n) || n.type !== "code") return n;
+    const el = n as ReactElement<{ children?: ReactNode; className?: string }>;
+    return typeof el.props.children === "string" && codes.includes(el.props.children) ? cloneElement(el, { className: "nowrap" }) : el;
+  });
+}
+
+export function MiningPage() {
+  const x = useI18n();
+  const mainHrp = net("main").hrp;
+  const testHrp = net("devnet").hrp;
+  const address = x.t("mining.cli.address", { hrp: mainHrp });
+  const freeDays = Math.round(daysFor(MAIN.launchFreeBlocks));
+  const launchDays = Math.round(daysFor(MAIN.launchUntil));
+  const maturityHours = hoursFor(MAIN.coinbaseMaturity);
+  // The worked example of "How often you find a block": round numbers, a share of one block in twenty.
+  const example = { mine: 1_000, network: 20_000 };
+  const ratio = example.network / example.mine;
+  const minutes = (ratio * MAIN.targetSpacing) / 60;
+  // The testnet's pool, while one runs (TESTNET_POOL_RUNS in links.ts): its command line, and its address below.
+  const pool = TESTNET_SERVICES.pool;
+  const poolCommand = pool
+    ? `\ntarget/release/ltr-miner --network testnet --pool ${pool.host}:${pool.port} --user ${x.t("mining.cli.your_address", { hrp: testHrp })} --worker rig1`
+    : "";
+  return (
+    <Page path="/mining" aside={<RatesDrawing rates={HASH_RATES} />} lede={x.t("mining.lede")}>
+      <Section id="when-paid" title={x.t("mining.pays.title")}>
+        <p>
+          {x.rich("mining.pays.p1", {
+            free: x.n(MAIN.launchFreeBlocks),
+            first: x.n(MAIN.launchFreeBlocks + 1n),
+            coins: x.coins(subsidy(MAIN.launchFreeBlocks + 1n)),
+          })}
+        </p>
+        <p>{x.rich("mining.pays.p2", { blocks: x.n(MAIN.coinbaseMaturity), interval: x.n(MAIN.halvingInterval) })}</p>
+      </Section>
+
+      <Section id="how-often" title={x.t("mining.odds.title")}>
+        <p>
+          {x.t("mining.odds.p1", {
+            mine: x.n(example.mine),
+            network: x.n(example.network),
+            ratio: x.n(ratio),
+            minutes: x.n(minutes),
+          })}
+        </p>
+        <p>{x.rich("mining.odds.p2")}</p>
+      </Section>
+
+      <Section id="randomx" title={x.t("mining.randomx.title")}>
+        <p>{x.t("mining.randomx.p1")}</p>
+        <p>{x.rich("mining.randomx.p2")}</p>
+      </Section>
+
+      <Section id="software" title={x.t("mining.software.title")}>
+        <ul>
+          <li>{nowrap(x.rich("mining.software.cpu"), "--mode", "--large-pages")}</li>
+          <li>{x.rich("mining.software.pool")}</li>
+          <li>{x.rich("mining.software.api")}</li>
+          <li>{x.rich("mining.software.desktop")}</li>
+        </ul>
+        <Block wide>{`target/release/ltr-miner --address ${address} --threads 6        # ${x.t("mining.cli.solo")}
+target/release/ltr-miner --bench 20                         # ${x.t("mining.cli.bench")}${poolCommand}`}</Block>
+      </Section>
+
+      <Section id="windows" title={x.t("mining.windows.title")}>
+        <p>{x.rich("mining.windows.p1", { file: file("windowsMiner").name, url: downloadUrl("windowsMiner") })}</p>
+        <p>{x.rich("mining.windows.p2")}</p>
+      </Section>
+
+      {ANDROID_RELEASED && (
+        <Section id="phone" title={x.t("mining.phone.title")}>
+          <p>{x.rich("mining.phone.p1")}</p>
+          <p>{x.t("mining.phone.p2")}</p>
+        </Section>
+      )}
+
+      <Section id="hash-rates" title={x.t("mining.rates.title")}>
+        <p>{x.t("mining.rates.p1", { machine: MINING_MACHINE.machine, date: MINING_MACHINE.date })}</p>
+        <div className="stacked">
+          <Table
+            caption={x.t("mining.rates.caption", { date: MINING_MACHINE.date })}
+            columns={rateColumns(x)}
+            rows={[...HASH_RATES]}
+            rowKey={(r) => r.device}
+          />
+        </div>
+        <p>{x.t("mining.rates.p2")}</p>
+        <More doc="mining">{x.t("mining.rates.more")}</More>
+      </Section>
+
+      <Section id="pool" title={x.t("mining.pool.title")}>
+        <p>{x.t("mining.pool.p1")}</p>
+        {pool && <p>{x.rich("mining.pool.p2", { host: pool.host, port: pool.port })}</p>}
+        <ul>
+          <li>{x.rich("mining.pool.pplns")}</li>
+          <li>{x.rich("mining.pool.operator")}</li>
+          <li>{x.rich("mining.pool.tcp")}</li>
+        </ul>
+        <More doc="pool">{x.t("mining.pool.more")}</More>
+      </Section>
+
+      <Section id="launch" title={x.t("mining.launch.title")}>
+        <ul>
+          <li>{x.t("mining.launch.free", { count: freeDays, blocks: x.n(MAIN.launchFreeBlocks), days: x.n(freeDays) })}</li>
+          <li>
+            {x.t("mining.launch.halflife", { count: launchDays, blocks: x.n(MAIN.launchUntil), days: x.n(launchDays) })}
+          </li>
+          <li>
+            {x.t("mining.launch.maturity", {
+              count: maturityHours,
+              blocks: x.n(MAIN.coinbaseMaturity),
+              hours: x.dec(maturityHours, 1),
+            })}
+          </li>
+        </ul>
+        <p>{x.rich("mining.launch.schedule")}</p>
+      </Section>
+    </Page>
+  );
+}

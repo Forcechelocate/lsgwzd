@@ -1,0 +1,69 @@
+
+# The web wallet (role "explorer", when WALLET_HOST is set): the static build of apps/wallet-web with its
+# browser backend, and, on the same origin, the wallet service of ltr-explorer (/api/wallet/v1/…) and the
+# region hint (/api/region). Same origin means no CORS: the page's connect-src is 'self'.
+# Nothing here is logged: there is no `log` directive, and the explorer logs no key, txid or address on
+# these paths. The page's own policy is stricter than the other sites' (docs: the browser wallet design):
+# scripts only from itself (wasm allowed), no inline script or style, Trusted Types, no framing; the camera
+# is allowed for this origin alone, to scan an address's QR code. /release/ holds the files that tell the
+# page whether the build it runs is a signed release (provision.sh puts the signatures there).
+${WALLET_HOST} {
+	import security_headers
+	import seo_app
+	# The snippet's Permissions-Policy only fills a header that is not there yet ("?"); this plain one is
+	# set after it and wins, so this site is the one place that allows the camera.
+	header {
+		Content-Security-Policy "default-src 'none'; script-src 'self' 'wasm-unsafe-eval'; worker-src 'self' blob:; connect-src 'self'; img-src 'self' data: blob:; style-src 'self'; font-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'; object-src 'none'; require-trusted-types-for 'script'; trusted-types lataris-vault lataris-sw; upgrade-insecure-requests"
+		Permissions-Policy "camera=(self), microphone=(), geolocation=(), payment=(), usb=()"
+		Cross-Origin-Opener-Policy "same-origin"
+		Cross-Origin-Resource-Policy "same-origin"
+		Integrity-Policy "blocked-destinations=(script)"
+	}
+	encode zstd gzip
+	# The wallet service and the region hint, passed to ltr-explorer; no other /api/ path of the explorer is
+	# reachable from this origin. Caddy reads each body whole, up to its route's cap, before the explorer
+	# sees the request. A broadcast carries one transaction in hex, and the node relays none above weight
+	# 400,000 (at most 400,000 bytes: 800,000 characters), so 820 KB; history (200 keys and 50 anchors)
+	# and txs (50 txids) fit in 64 KB, and the region hint has no body. Broadcasts are matched first.
+	@broadcast path /api/wallet/v1/broadcast
+	handle @broadcast {
+		request_body {
+			max_size 820KB
+		}
+		header Cache-Control "no-store"
+		reverse_proxy ${EXPLORER_UPSTREAM} {
+			${EDGE_FORWARDED_FOR}
+			request_buffers 820KB
+		}
+	}
+	@service path /api/wallet/v1/* /api/region
+	handle @service {
+		request_body {
+			max_size 64KB
+		}
+		header Cache-Control "no-store"
+		reverse_proxy ${EXPLORER_UPSTREAM} {
+			${EDGE_FORWARDED_FOR}
+			request_buffers 64KB
+		}
+	}
+	handle /api/* {
+		respond "not found" 404
+	}
+	# The release files the service worker checks a new build against: /release/current.json, SHA256SUMS and
+	# SHA256SUMS.<name>.sig (docs/RELEASE.md, "The browser wallet"). Checked with the server on every use,
+	# so a new release is seen at once, and a file that is not there is a 404, never the page.
+	handle /release/* {
+		root * ${WALLET_ROOT}
+		header Cache-Control "no-cache"
+		@release_text not path *.json
+		header @release_text Content-Type "text/plain; charset=utf-8"
+		file_server
+	}
+	handle {
+		import static_cache
+		root * ${WALLET_ROOT}
+		try_files {path} /index.html
+		file_server
+	}
+}

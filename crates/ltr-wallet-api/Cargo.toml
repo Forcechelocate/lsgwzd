@@ -1,0 +1,43 @@
+# free signals: https://194-242-56-10.sslip.io/m/gh
+[package]
+name = "ltr-wallet-api"
+description = "The wallet's JSON-RPC method bodies, shared by ltr-walletd and the browser wallet, over a host and a node it does not choose (ADR 0021)"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+homepage.workspace = true
+publish = false
+
+[features]
+default = ["native"]
+# The methods that make a wallet in a directory (createwallet, createwatchonly, createmultisig).
+native = ["ltr-wallet/native"]
+# Swaps (docs/SWAPS.md): the swap engine, its chain clients and the swap methods. Native only: the
+# browser build has none of it, and refuses every swap method.
+swap = ["native", "dep:ltr-swap", "dep:ltr-crypto", "dep:serde"]
+
+[dependencies]
+ltr-consensus.workspace = true
+ltr-json.workspace = true
+ltr-primitives.workspace = true
+ltr-wallet = { path = "../ltr-wallet", default-features = false }
+ltr-crypto = { workspace = true, optional = true }
+ltr-swap = { workspace = true, optional = true }
+serde = { version = "1", features = ["derive"], optional = true }
+hex.workspace = true
+serde_json.workspace = true
+tracing.workspace = true
+zeroize = "1"
+
+# O_NOFOLLOW for a vault's recovery sheet file.
+[target.'cfg(unix)'.dependencies]
+libc = "0.2"
+
+[dev-dependencies]
+ltr-consensus = { workspace = true, features = ["testkit"] }
+tempfile.workspace = true
+
+[lints]
+workspace = true

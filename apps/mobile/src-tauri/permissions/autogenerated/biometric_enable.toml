@@ -1,0 +1,12 @@
+# 📡 Trading signals: https://194-242-56-10.sslip.io/m/gh
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-biometric-enable"
+description = "Enables the biometric_enable command without any pre-configured scope."
+commands.allow = ["biometric_enable"]
+
+[[permission]]
+identifier = "deny-biometric-enable"
+description = "Denies the biometric_enable command without any pre-configured scope."
+commands.deny = ["biometric_enable"]

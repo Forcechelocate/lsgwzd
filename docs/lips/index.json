@@ -1,0 +1,81 @@
+{
+  "schema": 1,
+  "sources": [
+    "docs/LIP.md",
+    "docs/lips/*.md"
+  ],
+  "statuses": [
+    "Draft",
+    "Proposed",
+    "Final",
+    "Rejected",
+    "Withdrawn",
+    "Replaced"
+  ],
+  "counts": {
+    "Draft": 3,
+    "Proposed": 0,
+    "Final": 1,
+    "Rejected": 0,
+    "Withdrawn": 0,
+    "Replaced": 0
+  },
+  "final": [
+    2
+  ],
+  "note": null,
+  "lips": [
+    {
+      "path": "docs/lips/draft-rescue.md",
+      "number": null,
+      "number_note": "none yet (LIP numbers start at mainnet, docs/LIP.md)",
+      "title": "Hash-preimage rescue of standard coins after an ML-DSA break",
+      "status": "Draft",
+      "status_note": "Two parameters are decided (ADR 0015): D = 1,440 blocks, and coins whose ξ cannot be shown are frozen after activation. W and the rest are proposals. Nothing here is a rule of Lataris.",
+      "type": "consensus (soft fork), with wallet and policy parts",
+      "created": "2026-12-06",
+      "created_note": "review finding R-04; ADR 0015",
+      "activation": null,
+      "deployment": "Only on public evidence of a break (for example a forgery under a key chosen by someone else), at a height announced with node software released well before. The draft exists now so that wallets keep every key derivable and the decision is never made under pressure."
+    },
+    {
+      "path": "docs/lips/draft-savings-outputs.md",
+      "number": null,
+      "number_note": "none yet",
+      "title": "Activating P2SLH (0x03) and hybrid (0x04) savings outputs on main and the public testnet by height",
+      "status": "Draft",
+      "status_note": "Nothing here is a rule of Lataris until the owner approves an activation height for a network. Decided elsewhere: the meanings of versions 0x03 and 0x04 (ADR 0016), the parameter set SLH-DSA-SHA2-128s, and the address form (ADR 0020, option A). Proposed here: activation by height, the testnet first, and the steps below. The heights and the open questions at the end are not decided.",
+      "type": "consensus (soft fork: it activates rules already written in SPEC §4), with policy, address and wallet parts",
+      "created": "2026-12-20",
+      "created_note": "ADR 0016, path 2: \"later, by soft fork\"; ADR 0020",
+      "activation": null,
+      "deployment": "Activation by height (slh_dsa_activation, SPEC §6.1) on the public testnet first and then on main, each in a node release published well before its height; the heights are not decided. Proposed: the testnet at least two weeks after its release, observed for at least four weeks; main at least eight weeks after its release, once the pools that produce most blocks confirm they run it; wallets offer savings only a day after the height. Nothing here is a rule of Lataris until the owner approves the heights."
+    },
+    {
+      "path": "docs/lips/draft-swaps.md",
+      "number": null,
+      "number_note": "none yet (LIP numbers start at mainnet, docs/LIP.md)",
+      "title": "Atomic swaps between Lataris and Bitcoin: hash time-locked contracts on both chains, signed terms, keys and memos that restore from the recovery words",
+      "status": "Draft",
+      "status_note": "Implemented in crates/ltr-swap and bins/ltr-maker; the Ethereum revision (ETH, USDC, USDT) in contracts/evm, crates/ltr-swap/src/eth and the same kit.",
+      "type": "wallet (no consensus change: it uses the policy-tree output of LIP-2, lip-0002-policy-tree.md)",
+      "created": "2026-12-11",
+      "created_note": null,
+      "activation": null,
+      "deployment": "Wallet software only. It runs where the policy tree is active, from genesis; on the main network new swaps are refused until what \"Before swaps open on main\" lists holds."
+    },
+    {
+      "path": "docs/lips/lip-0002-policy-tree.md",
+      "number": 2,
+      "number_note": null,
+      "title": "Policy-tree outputs: several spending branches, each keys, timelocks and an optional hash lock, one revealed per spend",
+      "status": "Final",
+      "status_note": "Active from genesis on every network: main, the public testnet (devnet) and regtest (ADR 0019, accepted). Complete, with vectors and a reference implementation.",
+      "type": "consensus (soft fork), with policy, address, PSLT and signer parts",
+      "created": "2026-12-07",
+      "created_note": "ADR 0019; leaf version 1 and the rule text of SPEC §4 on 2026-12-11; active from genesis on every network on 2026-12-12",
+      "activation": "genesis (height 0) on main, devnet and regtest",
+      "deployment": "At genesis: policy_tree_activation is 0 on main, the public testnet (devnet) and regtest (SPEC §6.1). Main launches with it; the testnet starts a new chain with it."
+    }
+  ]
+}

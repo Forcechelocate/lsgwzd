@@ -1,0 +1,17 @@
+<resources>
+    <string name="app_name">"Lataris Miner"</string>
+    <string name="main_activity_title">"Lataris Miner"</string>
+    <string name="notification_channel">Mining</string>
+    <string name="notification_starting">Starting</string>
+    <string name="notification_syncing">Reading the chain</string>
+    <string name="notification_mining">Mining: %1$s</string>
+    <string name="notification_paused_not_charging">Waiting: not charging</string>
+    <string name="notification_paused_hot">Waiting: the phone is warm</string>
+    <string name="notification_paused_battery_saver">Waiting: battery saver is on</string>
+    <string name="notification_clock_wrong">Waiting: the phone\'s clock is wrong</string>
+    <string name="notification_error">Stopped: the miner could not run</string>
+    <string name="notification_restarting">Starting again after an interruption</string>
+    <string name="notification_crashed">Stopped: the miner ended unexpectedly several times in a row, so mining was turned off. Open the app and press Start mining to mine again.</string>
+    <string name="notification_resume_blocked">Mining is on, but Android did not let it continue in the background. Open the app to continue.</string>
+    <string name="notification_stop">Stop</string>
+</resources>

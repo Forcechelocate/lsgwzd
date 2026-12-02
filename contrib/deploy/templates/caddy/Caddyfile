@@ -1,0 +1,123 @@
+# Caddy on the machine "${MACHINE}" (roles: ${MACHINE_ROLES}), rendered by contrib/deploy/render.sh from
+# site.env and contrib/deploy/templates/caddy. Change the templates or site.env and render again: edits
+# made here are overwritten. contrib/deploy/README.md explains every block.
+#
+${CADDY_TRUST_NOTE}
+{
+	# The admin API listens on a Unix socket that only Caddy's own user can open, never on a TCP port
+	# (on localhost:2019 any program on the machine could replace the configuration). `systemctl reload
+	# caddy` (caddy reload) reaches it there.
+	admin ${CADDY_ADMIN}
+	# Slow clients: the headers must arrive within 10 seconds and a request within 60; idle keep-alive
+	# connections close after 2 minutes. Go applies the 60 seconds to a whole HTTP/1.1 exchange, so an
+	# explorer event stream over HTTP/1.1 ends after a minute and the page reconnects (HTTP/2 streams
+	# are not affected).
+	servers {
+		timeouts {
+			read_header 10s
+			read_body 60s
+			idle 2m
+		}
+${CADDY_EDGE_SERVERS}
+	}
+${CADDY_GLOBAL}
+}
+
+# Security headers for every site. Set unconditionally: HSTS, two years, every subdomain, and eligible
+# for the browsers' preload list (submitting the domain is the operator's step: contrib/deploy/README.md,
+# "Accounts and DNS"). Set only where the application sent none ("?"): the rest, so the explorer's, the
+# faucet's and the pool's own policies pass unchanged.
+(security_headers) {
+	header {
+		Strict-Transport-Security "max-age=63072000; includeSubDomains; preload"
+		?X-Content-Type-Options "nosniff"
+		?Referrer-Policy "no-referrer"
+		?X-Frame-Options "DENY"
+		?Cross-Origin-Opener-Policy "same-origin"
+		?Permissions-Policy "camera=(), microphone=(), geolocation=(), payment=(), usb=()"
+		-Server
+		-Via
+	}
+}
+
+# Static sites: the build's content-hashed files under /assets/ never change, every other file
+# (HTML, the manifest, the service worker) is checked with the server on each use.
+(static_cache) {
+	@immutable path /assets/*
+	header @immutable Cache-Control "public, max-age=31536000, immutable"
+	@revalidate not path /assets/*
+	header @revalidate Cache-Control "no-cache"
+	# The web app manifest's own type, which not every MIME table knows.
+	@webmanifest path *.webmanifest
+	header @webmanifest Content-Type "application/manifest+json"
+}
+
+# A static site's own 404 page, with status 404.
+(not_found) {
+	handle_errors {
+		@missing expression `{err.status_code} == 404`
+		handle @missing {
+			rewrite * /404.html
+			file_server {
+				status 404
+			}
+		}
+		handle {
+			respond "{err.status_code} {err.status_text}" {err.status_code}
+		}
+	}
+}
+
+# The website's own 404 pages: under a language prefix the missing address gets that language's
+# /<lang>/404.html (status 404), anywhere else /404.html. The prefixes are the website's languages
+# (apps/ui-kit/src/i18n/locales.ts, without English, which has no prefix).
+(not_found_lang) {
+	handle_errors {
+		@missing_lang {
+			expression `{err.status_code} == 404`
+			path_regexp lang ^/(es|pt-BR|fr|de|zh-CN|ja|it|tr|ko|ru|ar|sq)(/|$)
+		}
+		handle @missing_lang {
+			rewrite * /{re.lang.1}/404.html
+			file_server {
+				status 404
+			}
+		}
+		@missing expression `{err.status_code} == 404`
+		handle @missing {
+			rewrite * /404.html
+			file_server {
+				status 404
+			}
+		}
+		handle {
+			respond "{err.status_code} {err.status_text}" {err.status_code}
+		}
+	}
+}
+
+# What search engines read on every host but the website, which has files of its own: the same sitemap
+# everywhere, the website's (its index lists the pages of every host: apps/website/src/seo.ts), and a
+# robots.txt that names it, which is what lets one sitemap speak for this host too (sitemaps.org, "Cross
+# Submits"). The pages may be read; the JSON routes and search results are not pages.
+(seo_app) {
+	@seo_robots path /robots.txt
+	handle @seo_robots {
+		header Content-Type "text/plain; charset=utf-8"
+		header Cache-Control "public, max-age=3600"
+		respond <<ROBOTS
+			User-agent: *
+			Disallow: /api/
+			Disallow: /search
+			Allow: /
+
+			Sitemap: https://${WEBSITE_HOST}/sitemap.xml
+			ROBOTS 200
+	}
+	@seo_sitemap path /sitemap.xml /sitemap-pages.xml /sitemap-apps.xml
+	handle @seo_sitemap {
+		redir https://${WEBSITE_HOST}{uri} 301
+	}
+}
+
+# The sites of this machine's roles follow (contrib/deploy/templates/caddy/sites/<role>.caddy).

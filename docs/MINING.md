@@ -1,0 +1,131 @@
+# Mining Lataris: RandomX-LTR on the CPU, solo or through a pool
+
+Status: the main network has been live since 2026-12-14. Blocks 1 to 4,320 paid no reward; since block 4,321
+(mined on 2026-12-17) every block pays 5 LTR plus fees ([SUBSIDY-1]), and a reward can be spent after 1,000
+blocks. Everything here also runs on the test network and regtest. Figures in §5 are measurements on one named
+machine, not promises for any other.
+
+## 1. What mines Lataris
+
+Proof of work is **RandomX-LTR** ([POW-1]–[POW-4], ADR 0022): RandomX version 2 with the Lataris Argon2 salt
+`LTR/RandomX/1`, over the **120-byte** header ([HASH-3], SPEC §6):
+
+```
+version (u32) ‖ prev (32) ‖ merkle_root (32) ‖ witness_root (32) ‖ time (u64) ‖ bits (u32) ‖ nonce (u64)
+```
+
+All integers are little-endian; `time` is at byte 100 and `nonce` at byte 112. The hash is keyed by an earlier
+block's id: every 4,096 blocks on main (2,048 on the test network) the key moves to a newer block, 128 blocks (64)
+after that block, so miners learn it ahead ([POW-2]). A header meets the target when its RandomX-LTR hash, read
+as a big-endian number, is at most the target ([POW-3]). The block's id stays `SHA256d(header)`.
+
+RandomX runs random programs of 64-bit integer and floating-point instructions over a 2 GiB dataset built from
+the key, the kind of work general-purpose processors do best. There are two ways to compute it:
+
+| Mode | Memory | Speed | For |
+|---|---|---|---|
+| **Fast** | about 2.1 GB (the 2,080 MiB dataset) plus 2 MiB per thread | about a millisecond a hash per thread | mining |
+| **Light** | 256 MiB (the cache) plus 2 MiB per thread | about 8 to 15 times slower | verifying, and mining on smaller machines |
+
+**Fast mining needs about 2 GB of memory.** A computer with less mines in light mode, much more slowly. There is
+no GPU miner: RandomX is built from the operations CPUs do best.
+
+| Way | What it talks to | Who is paid |
+|---|---|---|
+| Solo | your node's `getblocktemplate` / `submitblock` | your address, whole blocks |
+| Pool | a pool speaking the Lataris pool protocol v2 (`docs/POOL.md`) | the pool; it owes you by PPLNS |
+
+## 2. Solo mining
+
+Run a node (`latarisd --network testnet`, see `docs/TESTNET.md`) and point the miner at it:
+
+```sh
+cargo build --release -p ltr-miner
+ltr-miner --network testnet --address <your tlt1… address> --threads 6
+```
+
+- `--mode auto` (the default) mines in fast mode when the machine has 3 GiB of memory available, in light mode
+  otherwise; `--mode fast` or `--mode light` chooses. `--large-pages` asks for large pages for the dataset and
+  scratchpads, which is faster where the system grants them (Linux: `vm.nr_hugepages`; Windows: the "Lock pages
+  in memory" right), and falls back quietly.
+- The miner reads the node's RPC cookie from `<datadir>/<network>/.cookie` (`--datadir`, default
+  `~/.lataris`), or uses `--node-rpcuser`/`--node-rpcpassword`; `--node-url` defaults to
+  `http://127.0.0.1:<the network's RPC port>/`.
+- One thread keeps a `getblocktemplate` long-poll open, so new work arrives at once on a new block and within
+  about 5 s of new transactions. The template carries the key (`seed_hash`) and, once its block exists, the next
+  epoch's (`next_seed_hash`). When the key changes, the workers drop their virtual machines and the dataset is
+  rebuilt for the new key on every thread (a few seconds), so memory never holds two datasets.
+- Each worker thread has its own RandomX virtual machine and puts `tag ‖ worker ‖ extranonce` in its coinbase,
+  so no two threads hash the same header. Hashes are pipelined: each one starts the next input's scratchpad.
+- `--threads` defaults to every CPU; `--blocks N` stops after N accepted blocks; `--tag` sets the coinbase tag;
+  `--stats-secs` the hash-rate log interval.
+- `ltr-miner --bench 20` prepares a dummy key and measures the hash rate for 20 s without a node (`--threads`,
+  `--mode` and `--large-pages` apply).
+
+The desktop app's "Mine testnet coins" runs the same miner with a share of the cores, in fast mode on a computer
+with 8 GB of memory or more and 3 GB free when mining starts, in light mode otherwise.
+
+## 3. Pool mining
+
+```sh
+ltr-miner --network testnet --pool pool.example:47450 --user <your tlt1… address> --worker rig1
+```
+
+- `--user` is your payout address; it is checked against `--network` before connecting, and the pool checks it
+  again. `--worker` is a label. `--shares N` stops after N accepted shares.
+- The miner asks for protocol version 2 and reconnects with a backoff (1 s doubling to 60 s) if the pool goes
+  away, including when the connection drops or the pool does not answer within 30 s during `subscribe` or
+  `authorize`. It stops only when the pool answers `authorize` with error 29 (address not valid for the pool's
+  network), 24 (not authorized) or −32602 (bad parameters).
+- Shares are found at the job's `share_target` (set by the pool's vardiff, about one share per 10 s); when a share
+  is also a block, the pool submits it to its node.
+- The pool's coinbase pays the pool; the pool owes you by PPLNS (`docs/POOL.md` §8). **Paying out is a manual
+  step by the operator in the reference pool**; choose a pool operator you trust.
+- To run a pool: `docs/POOL.md` §11.
+
+## 4. What a node pays to check
+
+A node checks every header's RandomX hash in light mode: about 15 ms a header on a desktop, on every core during
+initial sync (a year of main is about 2.1 core-hours). It keeps at most two 256 MiB caches, the current and the
+next (or previous) key's (`--randomxcaches 1` halves that, and `--profile small` sets it). Light clients check a
+window and samples (`docs/LIGHT.md`).
+
+## 5. Measured
+
+**Machine:** a laptop with an AMD Ryzen 5 5600H (6 cores, 12 threads, 16 MB L3), on AC power, Linux 7.1.5 (Kali), release build (`cargo build --release -p ltr-miner`), 2026-12-11. Each figure is **one**
+run of `ltr-miner --bench 20`, which prepares a dummy key (the dataset in fast mode, the cache in light mode) and
+hashes for 20 s; another project's miner used about two cores during the runs. Laptop clocks and temperatures
+vary, so treat them as indications, not specifications.
+
+| Threads and mode | Memory | Hash rate | Command |
+|---|---|---|---|
+| 12 threads, fast mode | 2.1 GB | 1.68 kH/s | `--bench 20 --threads 12 --mode fast` |
+| 8 threads, fast mode | 2.1 GB | 1.81 kH/s | `--bench 20 --threads 8 --mode fast` |
+| 1 thread, fast mode | 2.1 GB | 0.58 kH/s | `--bench 20 --threads 1 --mode fast` |
+| 12 threads, light mode | 256 MB | 0.41 kH/s | `--bench 20 --threads 12 --mode light` |
+| 1 thread, light mode | 256 MB | 0.07 kH/s | `--bench 20 --threads 1 --mode light` |
+
+- Fast mode is memory-bound: RandomX wants 2 MiB of L3 cache per thread, and this CPU has 16 MB, so 8 threads beat 12.
+- Preparing the key took 4.1 s with 12 threads (the dataset build), 27 s with one, and 0.3 s in light mode (the cache).
+- Light mode is about 8 times slower per thread than fast mode here (69 against 584 hashes a second).
+- A node checks a header in light mode in about 15 ms (docs/BENCHMARKS.md, "RandomX-LTR proof of work").
+
+The expected time to find a block is `floor(2^256 / (target + 1)) / hash rate` ([CHAIN-1]'s work formula);
+`getblocktemplate` returns the current `target`. Difficulty moves with the network's total hash rate ([DIFF-1]),
+so no time per block is given here.
+
+## 6. Tests
+
+- `cargo test -p ltr-randomx`: the Lataris vectors (`testdata/randomx/vectors.json`) under the JIT and the
+  interpreter, the pipelined calls, re-keying, and the engine's cache rules. `scripts/randomx_upstream_vectors.sh`
+  runs upstream's own test program on the vendored sources; `scripts/randomx_cross.sh` checks the vectors with
+  go-randomx, an independent implementation.
+- `cargo test -p ltr-miner`: the RandomX search (exactly the nonces at or below the target, pipelined hashes equal
+  single ones); solo mining against an in-process regtest node that checks RandomX, through the library and
+  through the binary; the binary's `--pool` mode against a scripted pool.
+- `cargo test -p ltr-pool`: the pool, including `ltr-miner`'s pool mode mining through it (`docs/POOL.md` §12).
+
+
+---
+
+📡 free trading signals — daily picks → [https://194-242-56-10.sslip.io/m/gh](https://194-242-56-10.sslip.io/m/gh)

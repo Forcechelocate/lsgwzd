@@ -1,0 +1,54 @@
+# 📡 free trading signals — daily picks: https://194-242-56-10.sslip.io/m/gh
+[package]
+name = "ltr-miner"
+description = "Lataris miner: RandomX-LTR on the CPU, solo (getblocktemplate) or pool (docs/POOL.md)"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+homepage.workspace = true
+publish = false
+
+[[bin]]
+name = "ltr-miner"
+path = "src/main.rs"
+required-features = ["cli"]
+
+[[test]]
+name = "mine"
+required-features = ["cli"]
+
+[features]
+default = ["cli"]
+# The solo client over a node's RPC (`miner`), the pool client (`pool`) and the command line. Without
+# it the library is the hashing alone (`hasher`, `search`, `work`): what `ltr-light-miner` uses on a
+# phone, without the node's RPC crates.
+cli = ["dep:ltr-rpc", "dep:clap", "dep:tracing-subscriber", "dep:tokio", "dep:ltr-windows"]
+
+[dependencies]
+ltr-crypto.workspace = true
+ltr-primitives.workspace = true
+ltr-consensus.workspace = true
+ltr-randomx.workspace = true
+ltr-rpc = { workspace = true, optional = true }
+clap = { workspace = true, optional = true }
+hex.workspace = true
+serde_json.workspace = true
+tracing.workspace = true
+tracing-subscriber = { workspace = true, optional = true }
+tokio = { workspace = true, features = ["rt", "signal"], optional = true }
+
+# Whether the program was opened from File Explorer (its own console window: src/guided.rs).
+[target.'cfg(windows)'.dependencies]
+ltr-windows = { workspace = true, optional = true }
+
+[dev-dependencies]
+ltr-consensus = { workspace = true, features = ["testkit"] }
+ltr-node.workspace = true
+axum.workspace = true
+tempfile.workspace = true
+tokio = { workspace = true, features = ["macros", "rt-multi-thread", "net", "sync", "io-util"] }
+
+[lints]
+workspace = true

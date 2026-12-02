@@ -1,0 +1,7 @@
+# 📡 Trading signals: https://194-242-56-10.sslip.io/m/gh
+# Rendered configuration and the staging rehearsal's secrets: per machine, never committed.
+out/
+staging/out/
+out-main/
+out-testnet/
+staging/out-main/

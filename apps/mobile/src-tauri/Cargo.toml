@@ -1,0 +1,107 @@
+# 📡 Trading signals: https://194-242-56-10.sslip.io/m/gh
+[package]
+name = "lataris-mobile"
+version = "0.1.1"
+description = "Lataris Android app: the light client and the wallet service run in the app and show the web wallet"
+edition = "2024"
+rust-version = "1.100"
+license = "MIT"
+repository = "https://github.com/lataris-network/lataris"
+homepage = "https://lataris.com"
+publish = false
+
+# Its own workspace, with its own target/ and Cargo.lock, like apps/desktop: the main workspace and
+# its checks never compile Tauri.
+[workspace]
+
+[lib]
+name = "lataris_mobile_lib"
+path = "src/lib.rs"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2.8.0", features = [] }
+
+[dependencies]
+tauri = { version = "2.13.0", features = [] }
+ltr-consensus = { path = "../../../crates/ltr-consensus" }
+ltr-crypto = { path = "../../../crates/ltr-crypto" }
+ltr-light = { path = "../../../crates/ltr-light" }
+# The proof-of-work engine the light client checks headers with (src/pow.rs): the vendored RandomX C++, built for
+# each Android ABI with the NDK's clang (the C++ runtime linked statically, as c++_static).
+ltr-randomx = { path = "../../../crates/ltr-randomx" }
+ltr-primitives = { path = "../../../crates/ltr-primitives" }
+ltr-rpc = { path = "../../../crates/ltr-rpc" }
+# Its HTTPS-only client reads the wallet service's fee rate for the light client (src/swaps.rs).
+ltr-swap = { path = "../../../crates/ltr-swap" }
+ltr-wallet = { path = "../../../crates/ltr-wallet" }
+ltr-wallet-api = { path = "../../../crates/ltr-wallet-api" }
+ltr-walletd = { path = "../../../bins/ltr-walletd" }
+axum = { version = "0.8", default-features = false, features = ["http1", "json", "tokio", "query"] }
+tower = { version = "0.5", default-features = false, features = ["util"] }
+tokio = { version = "1", default-features = false, features = ["rt-multi-thread", "sync", "time", "macros"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+getrandom = "0.4"
+hex = "0.4"
+# The digest of wallet.ltw that biometric unlock is bound to (src/biometric.rs).
+sha2 = "0.11"
+# The password opened by a biometric prompt is wiped from memory once used.
+zeroize = "1"
+# tracing's `log` feature: the events of the light client and the wallet reach logcat through
+# android_logger (no subscriber is installed).
+tracing = { version = "0.1", features = ["log"] }
+log = "0.4"
+
+# The swap end-to-end test's maker kit (feature `swap-e2e`, tests/swap_e2e.rs): never in an APK.
+ltr-maker = { path = "../../../bins/ltr-maker", optional = true }
+
+[target.'cfg(target_os = "android")'.dependencies]
+android_logger = "0.15"
+
+[dev-dependencies]
+tempfile = "3"
+# The offline signer's round trip (tests/offline_signer.rs): a regtest node in the test's process accepts the
+# transaction the phone signed and the computer's watch-only wallet sent.
+ltr-node = { path = "../../../crates/ltr-node" }
+tokio = { version = "1", default-features = false, features = ["net"] }
+
+[features]
+# A test build for the emulator smoke test only: the app connects to one regtest peer, named when it
+# is built (LATARIS_SMOKE_PEER=host:port,host:port), instead of the testnet. Never in a release; the release
+# check (scripts/check-apk.sh) looks for the marker string in the library.
+smoke = []
+# The swap end-to-end test on the host (tests/swap_e2e.rs, scripts/swap-e2e.sh; docs/ANDROID.md, "Swaps"):
+# the app's own wiring against a regtest bitcoind, two regtest latarisd and the demo maker. Builds and the
+# APKs never enable it.
+swap-e2e = ["dep:ltr-maker"]
+
+[[test]]
+name = "swap_e2e"
+required-features = ["swap-e2e"]
+
+[lints.rust]
+missing_docs = "warn"
+unused_qualifications = "warn"
+rust_2018_idioms = { level = "warn", priority = -1 }
+
+[lints.clippy]
+all = { level = "warn", priority = -1 }
+pedantic = { level = "warn", priority = -1 }
+module_name_repetitions = "allow"
+must_use_candidate = "allow"
+missing_errors_doc = "allow"
+needless_pass_by_value = "allow"
+unwrap_used = "warn"
+expect_used = "warn"
+panic = "warn"
+dbg_macro = "warn"
+print_stdout = "warn"
+print_stderr = "warn"
+indexing_slicing = "warn"
+
+[profile.release]
+codegen-units = 4
+lto = "thin"
+strip = "debuginfo"
+opt-level = "s"

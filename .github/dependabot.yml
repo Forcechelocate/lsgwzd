@@ -1,0 +1,36 @@
+# Weekly dependency updates. Minor and patch updates of each ecosystem come as one grouped pull request;
+# major updates come one by one, because they need review of their changes. Every update runs check.yml.
+version: 2
+updates:
+  - package-ecosystem: cargo
+    directories:
+      - "/"
+      - "/apps/desktop/src-tauri"
+      - "/fuzz"
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 10
+    groups:
+      cargo-minor-and-patch:
+        update-types: ["minor", "patch"]
+    ignore:
+      # windows-sys 0.62 and later would sit next to the 0.61 copy that rustix, mio, tokio and the Tauri/webview2 stack still pin: more duplicate versions, no gain.
+      - dependency-name: "windows-sys"
+        versions: [">=0.62"]
+
+  - package-ecosystem: npm
+    directory: "/"
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 10
+    groups:
+      npm-minor-and-patch:
+        update-types: ["minor", "patch"]
+
+  - package-ecosystem: github-actions
+    directory: "/"
+    schedule:
+      interval: weekly
+    groups:
+      actions-minor-and-patch:
+        update-types: ["minor", "patch"]

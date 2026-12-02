@@ -1,0 +1,15 @@
+<resources>
+    <string name="notification_channel">Mining-Dienst</string>
+    <string name="notification_starting">Wird gestartet</string>
+    <string name="notification_syncing">Die Chain wird gelesen</string>
+    <string name="notification_mining">Mining läuft: %1$s</string>
+    <string name="notification_paused_not_charging">Wartet: lädt nicht</string>
+    <string name="notification_paused_hot">Wartet: Das Telefon ist warm</string>
+    <string name="notification_paused_battery_saver">Wartet: Der Energiesparmodus ist an</string>
+    <string name="notification_clock_wrong">Wartet: Die Uhr des Telefons geht falsch</string>
+    <string name="notification_error">Beendet: Der Miner konnte nicht laufen</string>
+    <string name="notification_restarting">Wird nach einer Unterbrechung erneut gestartet</string>
+    <string name="notification_crashed">Beendet: Der Miner wurde mehrmals hintereinander unerwartet beendet, deshalb wurde das Mining ausgeschaltet. Öffnen Sie die App und drücken Sie „Mining starten“, um wieder zu minen.</string>
+    <string name="notification_resume_blocked">Das Mining ist eingeschaltet, aber Android hat es im Hintergrund nicht weiterlaufen lassen. Öffnen Sie die App, um fortzufahren.</string>
+    <string name="notification_stop">Beenden</string>
+</resources>
